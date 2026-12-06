@@ -1,0 +1,50 @@
+{
+  "schema": "sovereignty.pqc.circuit.genesis.v1",
+  "status": "SOURCE_CONTRACT_LINKED_RUNTIME_NOT_ACTIVATED",
+  "role": "provenance_origin_and_route_envelope",
+  "authority": false,
+  "authorization_owner": "GateOne",
+  "evidence_owner": "SCAR",
+  "providers": {
+    "mlkem-native": {
+      "standard": "FIPS203",
+      "role": "candidate_key_encapsulation",
+      "state": "SOURCE_PINNED_BUILD_AND_ACVP_NOT_RUN"
+    },
+    "mldsa-native": {
+      "standard": "FIPS204",
+      "role": "candidate_signature_provider",
+      "state": "SOURCE_PINNED_BUILD_AND_ACVP_NOT_RUN"
+    },
+    "blake3-qresist": {
+      "standard": "BLAKE3",
+      "role": "integrity_hash_only_not_pqc",
+      "state": "SOURCE_PINNED"
+    },
+    "mlkem-libjade": {
+      "standard": "FIPS203",
+      "role": "research_comparison_only",
+      "state": "QUARANTINED_PUBLIC_KEY_VALIDATION_GAP"
+    },
+    "slhdsa-c": {
+      "standard": "FIPS205",
+      "role": "research_comparison_only",
+      "state": "QUARANTINED_UPSTREAM_PRODUCTION_WARNING"
+    },
+    "swift-crypto": {
+      "role": "supporting_swift_crypto_library",
+      "state": "AUXILIARY_NOT_PQC_PROVIDER"
+    },
+    "tsc": {
+      "role": "technical_governance",
+      "state": "GOVERNANCE_ONLY"
+    }
+  },
+  "invariants": [
+    "genesis_does_not_grant_authority",
+    "gateone_authorizes_before_provider_use",
+    "unsupported_capabilities_fail_closed",
+    "scar_is_provenance_not_authority",
+    "no_secret_material_in_repository_or_receipts"
+  ]
+}
