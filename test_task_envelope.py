@@ -1,6 +1,8 @@
-"""Tests for frozen TaskEnvelope — digest is integrity, not authorization."""
+"""Tests for frozen TaskEnvelope v2 — digest is integrity, not authorization."""
+import base64
 import pytest
-from task_envelope import TaskEnvelope
+
+from task_envelope import SCHEMA_VERSION, TaskEnvelope
 
 
 def _make(**kw):
@@ -43,3 +45,30 @@ def test_digest_covers_parent_hash():
     e1 = _make(parent_hash="0" * 64)
     e2 = _make(parent_hash="1" * 64)
     assert e1.digest() != e2.digest()
+
+
+def test_v2_digest_excludes_signature_to_avoid_circularity():
+    unsigned = _make(approval_id="approval-1")
+    signed = unsigned.signed(lambda digest_bytes: b"owner-signature")
+    assert signed.digest() == unsigned.digest()
+    assert signed.to_dict()["schema_version"] == SCHEMA_VERSION
+    assert signed.to_dict()["digest"] == unsigned.digest()
+    assert signed.signature_b64 == base64.b64encode(b"owner-signature").decode("ascii")
+
+
+def test_signer_receives_exact_32_byte_digest():
+    seen = []
+    envelope = _make(approval_id="approval-1")
+
+    def signer(payload):
+        seen.append(payload)
+        return b"signature"
+
+    envelope.signed(signer)
+    assert seen == [bytes.fromhex(envelope.digest())]
+    assert len(seen[0]) == 32
+
+
+def test_signer_must_return_nonempty_bytes():
+    with pytest.raises(ValueError, match="non-empty signature"):
+        _make().signed(lambda _payload: b"")
