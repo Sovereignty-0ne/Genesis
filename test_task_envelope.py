@@ -2,7 +2,7 @@
 import base64
 import pytest
 
-from task_envelope import SCHEMA_VERSION, TaskEnvelope
+from task_envelope import HASH_ALGORITHM, SCHEMA_VERSION, SIGNATURE_ALGORITHM, TaskEnvelope
 
 
 def _make(**kw):
@@ -13,7 +13,7 @@ def _make(**kw):
         intent="run",
         target="branch",
         constraints={"approval_id": "a"},
-        parent_hash="0" * 64,
+        parent_hash="0" * 128,
     )
     base.update(kw)
     return TaskEnvelope(**base)
@@ -22,7 +22,7 @@ def _make(**kw):
 def test_digest_stable():
     e = _make()
     assert e.digest() == e.digest()
-    assert len(e.digest()) == 64
+    assert len(e.digest()) == 128
 
 
 def test_frozen_rejects_mutation():
@@ -42,8 +42,8 @@ def test_bad_parent_hash_raises():
 
 
 def test_digest_covers_parent_hash():
-    e1 = _make(parent_hash="0" * 64)
-    e2 = _make(parent_hash="1" * 64)
+    e1 = _make(parent_hash="0" * 128)
+    e2 = _make(parent_hash="1" * 128)
     assert e1.digest() != e2.digest()
 
 
@@ -52,6 +52,8 @@ def test_v2_digest_excludes_signature_to_avoid_circularity():
     signed = unsigned.signed(lambda digest_bytes: b"owner-signature")
     assert signed.digest() == unsigned.digest()
     assert signed.to_dict()["schema_version"] == SCHEMA_VERSION
+    assert signed.to_dict()["hash_algorithm"] == HASH_ALGORITHM
+    assert signed.to_dict()["signature_algorithm"] == SIGNATURE_ALGORITHM
     assert signed.to_dict()["digest"] == unsigned.digest()
     assert signed.signature_b64 == base64.b64encode(b"owner-signature").decode("ascii")
 
