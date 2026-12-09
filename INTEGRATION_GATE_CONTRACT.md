@@ -1,60 +1,74 @@
 # Genesis → GateOne Adapter Contract
 
-**Contract status:** adapter implemented in [AppelJr/gateone PR #16](https://github.com/AppelJr/gateone/pull/16), with production trust-provider composition still blocked.
+**Envelope schema:** `sovereignty.genesis.task-envelope.v2`
+
+**Status:** Genesis now defines a non-circular signing digest. GateOne has a fail-closed adapter and a concrete local SQLite trust-provider implementation. A production request-serving composition root and end-to-end cross-repository run are still pending.
 
 ## Authority boundary
 
-- Genesis creates and hashes `TaskEnvelope` data and proposes routing.
+- Genesis creates canonical `TaskEnvelope` data and proposes routing.
 - Genesis route decisions and approval fields are claims to validate, never authorization.
 - GateOne alone issues the final `AuthorizationDecision` through `SovereignAuthority.authorize_operation`.
-- The adapter is implemented at `src/sia/genesis_adapter.py` in GateOne.
-- The adapter never executes tools or grants authority on its own.
-- All cryptographic and stateful trust hooks are mandatory constructor arguments. There are no permissive defaults.
+- The GateOne adapter never executes tools or grants authority on its own.
+- Sovereignty-AI-Gate consumes independently verified Gate authorization; it does not mint Gate authority.
+- SCAR records provenance and outcomes; it does not grant authority.
+
+## Canonical v2 envelope and signature
+
+The v2 digest is SHA-256 over canonical UTF-8 JSON with sorted keys and compact separators. The digest body contains:
+
+- `schema_version`
+- `envelope_id`
+- `ts`
+- `actor`
+- `intent`
+- `target`
+- `constraints`
+- `parent_hash`
+- `approval_id`
+
+**`signature_b64` and `digest` are excluded from the digest body.** The signer signs the 32-byte value represented by `bytes.fromhex(digest)`; the resulting signature is base64-encoded and carried in `signature_b64`. This avoids the circular construction in which a signature would otherwise need to sign a digest that already includes itself.
+
+Genesis accepts an owner-controlled signer callback. Genesis does not generate, own, or persist the private signing key. GateOne rejects unsupported schema versions and verifies the signature against its owner-authorized actor-key registry.
 
 ## Field mapping and validation
 
 | Genesis field | GateOne binding |
 |---|---|
-| `envelope_id` | Provenance metadata on the Gate `OperationRequest` |
+| `schema_version` | Must equal `sovereignty.genesis.task-envelope.v2` |
+| `envelope_id` | Provenance metadata and atomic replay reservation |
 | `ts` | Timezone-aware creation time; bounded freshness and future skew |
 | `actor` | Must equal Gate requester and verified identity |
 | `intent` | Must equal the explicit `genesis_intent` on the Gate request |
 | `target` | Must equal `OperationRequest.resource_id` |
-| `constraints.scope` | Must be a subset of the Gate capability scopes and pass Gate operation checks |
-| `constraints.approval_id` | Checked by the injected Gate approval verifier against actor, target, intent, and envelope digest |
+| `constraints.scope` | Must be a subset of Gate capability scopes and pass Gate operation checks |
+| `constraints.approval_id` | Checked by Gate approval verifier against actor, target, intent, and envelope digest |
 | `constraints.expires_at` | Timezone-aware; expired envelopes are denied |
-| `constraints.policy_epoch` | Checked by the injected active-policy-epoch verifier |
-| `parent_hash` | Checked by the injected Genesis parent-chain verifier |
-| `signature_b64` | Checked by the injected cryptographic signature verifier over the canonical SHA-256 digest |
-| `envelope_id` + digest | Checked and atomically reserved by the injected replay guard |
+| `constraints.policy_epoch` | Checked by active-policy-epoch verifier |
+| `parent_hash` | Checked by authoritative Genesis/SCAR parent-chain verifier |
+| `signature_b64` | Verified over the v2 unsigned-payload digest |
+| `digest` | Recomputed and compared before trust checks |
+| `envelope_id` + digest | Atomically reserved by replay guard |
 
-The adapter recomputes the Genesis canonical JSON SHA-256 digest using sorted keys, compact separators, UTF-8, and unprefixed lowercase hexadecimal. It then binds the validated provenance to the Gate request and delegates the actual decision to GateOne.
+## GateOne trust-provider composition
 
-## Mandatory production trust providers
+GateOne's `src/sia/production_trust.py` provides concrete local SQLite callbacks for actor-key verification, parent membership, active policy epoch, approval binding, replay reservation, and hash-chained denial evidence.
 
-The GateOne composition root must supply real implementations for:
+The current actor-signature implementation is **Ed25519**, with software-managed local key material. It is not ML-DSA, Falcon, hardware-backed custody, or a remote quorum. The module exposes owner-only provisioning methods; they must remain outside MCP and network-facing provider surfaces.
 
-1. `signature_verifier(actor, digest_bytes, signature_b64)` — validates the actor's cryptographic signature against an owner-authorized identity/key registry.
-2. `parent_hash_verifier(parent_hash)` — validates the referenced parent against the authoritative Genesis/SCAR chain.
-3. `policy_epoch_verifier(epoch)` — verifies the epoch is the currently active policy epoch.
-4. `approval_verifier(approval_id, actor, target, intent, digest)` — proves the approval ID was issued by Gate and is bound to this exact request.
-5. `replay_guard(envelope_id, digest)` — atomically rejects previously consumed envelopes and reserves first use.
-6. `evidence_recorder(event)` — durably records pre-Gate denials in the authoritative SCAR/evidence store.
+The remaining GateOne wiring work is to compose these callbacks with the authorization adapter in the actual local request runtime, test the composition against the real SQLite store, and prove durable SCAR/evidence integration. Unit tests with callback doubles do not prove those production properties.
 
-If any hook is absent, errors, or returns anything other than literal `True`, the adapter denies. The Gate's own identity, capability, and policy checks still run independently after envelope validation.
+## Security status
 
-## Current production status
+Genesis remains **NOT_SECURITY_APPROVED** until:
+1. v2 envelope serialization and signature verification pass cross-repository tests;
+2. GateOne's real local trust store is composed into the authorization request path;
+3. real-key positive and negative tests pass, including replay and denial persistence;
+4. the independent G01–G06 audit findings are re-audited;
+5. the owner separately approves any deployment.
 
-The adapter and adversarial unit tests exist in GateOne PR #16. The required production trust-provider implementations and their runtime composition are **not yet present** in the GateOne repository. Unit tests use test doubles and do not prove production key custody, approval issuance, replay durability, or SCAR persistence.
-
-The GateOne Docker image currently serves only a static dashboard preview on loopback. It is not the Gate authorization API or Genesis service. Do not expose it publicly or treat its healthcheck as an authorization healthcheck.
-
-Genesis remains **not security-approved** until the runtime trust providers are implemented, adversarial tests run against those real providers, and the outstanding G01–G06 audit findings are re-audited.
+The GateOne Docker image's dashboard healthcheck is not an authorization healthcheck. Do not expose the dashboard as the Gate authorization API.
 
 ## Validation
 
-- Genesis CI: [main-branch run](https://github.com/AppelJr/Genesis/actions/runs/42739267083)
-- GateOne adapter tests: [GateOne Python Tests](https://github.com/AppelJr/gateone/actions/runs/42739761562)
-- GateOne conformance: [GateOne Conformance Checks](https://github.com/AppelJr/gateone/actions/runs/42739761909)
-
-These results validate code and test contracts only. They are not a production deployment, security certification, or legal opinion.
+All statuses must be read from current workflow runs. A prior run, test double, or source pin is not evidence of a current production pass.
