@@ -2,7 +2,7 @@
 
 **Envelope schema:** `sovereignty.genesis.task-envelope.v2`
 
-**Status:** Genesis now defines a non-circular signing digest. GateOne has a fail-closed adapter and a concrete local SQLite trust-provider implementation. A production request-serving composition root and end-to-end cross-repository run are still pending.
+**Status:** Genesis defines a non-circular v2 signing digest. GateOne has a fail-closed adapter, a local SQLite trust-provider implementation, and a local composition root. A real cross-repository CI run is pending; the integration is not yet production-approved.
 
 ## Authority boundary
 
@@ -56,16 +56,17 @@ GateOne's `src/sia/production_trust.py` provides concrete local SQLite callbacks
 
 The current actor-signature implementation is **Ed25519**, with software-managed local key material. It is not ML-DSA, Falcon, hardware-backed custody, or a remote quorum. The module exposes owner-only provisioning methods; they must remain outside MCP and network-facing provider surfaces.
 
-The remaining GateOne wiring work is to compose these callbacks with the authorization adapter in the actual local request runtime, test the composition against the real SQLite store, and prove durable SCAR/evidence integration. Unit tests with callback doubles do not prove those production properties.
+GateOne now composes these callbacks through `src/sia/genesis_runtime.py:LocalGenesisGateRuntime`. Its cross-repository test imports the pinned Genesis submodule, creates a real Ed25519 signature using a test key, provisions the actual SQLite trust store, and submits the resulting v2 envelope through the GateOne adapter. That test still delegates the final `authorize_operation` call to a recording test authority; it does not prove the complete production policy engine, production key custody, or the live request-serving surface. Durable denial-chain verification is covered by the trust-store integration test.
 
 ## Security status
 
 Genesis remains **NOT_SECURITY_APPROVED** until:
-1. v2 envelope serialization and signature verification pass cross-repository tests;
-2. GateOne's real local trust store is composed into the authorization request path;
-3. real-key positive and negative tests pass, including replay and denial persistence;
-4. the independent G01–G06 audit findings are re-audited;
-5. the owner separately approves any deployment.
+1. v2 envelope serialization and signature verification pass current cross-repository CI;
+2. the real GateOne policy engine is exercised end-to-end rather than through a test authority;
+3. the owner-selected production signature profile is implemented and verified (current v2 is SHA-256 + Ed25519, not BLAKE3-512 + ML-DSA/Falcon);
+4. production key custody, replay resistance, and denial persistence are independently assessed;
+5. the independent G01–G06 audit findings are re-audited;
+6. the owner separately approves any deployment.
 
 The GateOne Docker image's dashboard healthcheck is not an authorization healthcheck. Do not expose the dashboard as the Gate authorization API.
 
