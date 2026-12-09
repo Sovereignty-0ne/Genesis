@@ -2,7 +2,7 @@
 
 **Envelope schema:** `sovereignty.genesis.task-envelope.v3`
 
-**Status:** Genesis defines a non-circular v2 signing digest. GateOne has a fail-closed adapter, a local SQLite trust-provider implementation, and a local composition root. A real cross-repository CI run is pending; the integration is not yet production-approved.
+**Status:** Genesis defines a non-circular v3 signing digest. GateOne has a fail-closed adapter, a local SQLite trust-provider implementation, and a local composition root. A real cross-repository CI run is pending; the integration is not yet production-approved.
 
 ## Authority boundary
 
@@ -15,9 +15,11 @@
 
 ## Canonical v3 envelope and signature
 
-The v2 digest is BLAKE3-512 over canonical UTF-8 JSON with sorted keys and compact separators. The digest body contains:
+The v3 digest is BLAKE3-512 over canonical UTF-8 JSON with sorted keys and compact separators. The digest body contains:
 
 - `schema_version`
+- `hash_algorithm` (`BLAKE3-512`)
+- `signature_algorithm` (`ML-DSA-87`)
 - `envelope_id`
 - `ts`
 - `actor`
@@ -54,7 +56,7 @@ Genesis accepts an owner-controlled signer callback. Genesis does not generate, 
 
 GateOne's `src/sia/production_trust.py` provides concrete local SQLite callbacks for actor-key verification, parent membership, active policy epoch, approval binding, replay reservation, and hash-chained denial evidence.
 
-The current actor-signature implementation is **ML-DSA-87**, with software-managed local key material. It is not ML-DSA, Falcon, hardware-backed custody, or a remote quorum. The module exposes owner-only provisioning methods; they must remain outside MCP and network-facing provider surfaces.
+The current actor-signature implementation is **ML-DSA-87** through the local liboqs backend. Falcon is not configured in this envelope profile. Hardware-backed custody and remote quorum are not established by this integration. The module exposes owner-only provisioning methods; they must remain outside MCP and network-facing provider surfaces.
 
 GateOne now composes these callbacks through `src/sia/genesis_runtime.py:LocalGenesisGateRuntime`. Its cross-repository test imports the pinned Genesis submodule, creates a real ML-DSA-87 signature using a test key, provisions the actual SQLite trust store, and submits the resulting v3 envelope through the GateOne adapter. That test still delegates the final `authorize_operation` call to a recording test authority; it does not prove the complete production policy engine, production key custody, or the live request-serving surface. Durable denial-chain verification is covered by the trust-store integration test.
 
@@ -63,7 +65,7 @@ GateOne now composes these callbacks through `src/sia/genesis_runtime.py:LocalGe
 Genesis remains **NOT_SECURITY_APPROVED** until:
 1. v3 envelope serialization and signature verification pass current cross-repository CI;
 2. the real GateOne policy engine is exercised end-to-end rather than through a test authority;
-3. the owner-selected production signature profile is implemented and verified (current v3 is BLAKE3-512 + ML-DSA-87, not BLAKE3-512 + ML-DSA/Falcon);
+3. the owner-selected production signature profile is implemented and verified (current v3 is BLAKE3-512 + ML-DSA-87; Falcon is not configured);
 4. production key custody, replay resistance, and denial persistence are independently assessed;
 5. the independent G01–G06 audit findings are re-audited;
 6. the owner separately approves any deployment.
