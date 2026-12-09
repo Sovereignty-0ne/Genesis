@@ -19,7 +19,7 @@ def envelope(intent="inspect", target="workspace", constraints=None):
         intent=intent,
         target=target,
         constraints=dict(VALID if constraints is None else constraints),
-        parent_hash="0" * 64,
+        parent_hash="0" * 128,
     )
 
 
