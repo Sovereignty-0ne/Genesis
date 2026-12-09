@@ -1,4 +1,4 @@
-"""Tests for frozen TaskEnvelope v2 — digest is integrity, not authorization."""
+"""Tests for frozen TaskEnvelope v3 — BLAKE3-512 integrity, ML-DSA-87 signer binding."""
 import base64
 import pytest
 
@@ -47,7 +47,7 @@ def test_digest_covers_parent_hash():
     assert e1.digest() != e2.digest()
 
 
-def test_v2_digest_excludes_signature_to_avoid_circularity():
+def test_v3_digest_excludes_signature_to_avoid_circularity():
     unsigned = _make(approval_id="approval-1")
     signed = unsigned.signed(lambda digest_bytes: b"owner-signature")
     assert signed.digest() == unsigned.digest()
@@ -58,7 +58,7 @@ def test_v2_digest_excludes_signature_to_avoid_circularity():
     assert signed.signature_b64 == base64.b64encode(b"owner-signature").decode("ascii")
 
 
-def test_signer_receives_exact_32_byte_digest():
+def test_signer_receives_exact_64_byte_blake3_512_digest():
     seen = []
     envelope = _make(approval_id="approval-1")
 
@@ -68,7 +68,7 @@ def test_signer_receives_exact_32_byte_digest():
 
     envelope.signed(signer)
     assert seen == [bytes.fromhex(envelope.digest())]
-    assert len(seen[0]) == 32
+    assert len(seen[0]) == 64
 
 
 def test_signer_must_return_nonempty_bytes():
