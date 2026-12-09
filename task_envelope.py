@@ -1,20 +1,25 @@
-"""TaskEnvelope v2: immutable Genesis provenance, not authorization.
+"""TaskEnvelope v3: BLAKE3-512 integrity and ML-DSA-87 signature binding.
 
 The canonical digest covers the unsigned payload. signature_b64 is carried
 alongside the digest and signs bytes.fromhex(digest); it is deliberately
-excluded from the digest to avoid a circular signature construction.
+excluded from the digest to avoid circular signing.
 """
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
 from dataclasses import dataclass, asdict, replace
 from typing import Any, Callable
 
-SCHEMA_VERSION = "sovereignty.genesis.task-envelope.v2"
+from blake3 import blake3
+
+SCHEMA_VERSION = "sovereignty.genesis.task-envelope.v3"
+HASH_ALGORITHM = "BLAKE3-512"
+SIGNATURE_ALGORITHM = "ML-DSA-87"
 REQUIRED_FIELDS = (
     "schema_version",
+    "hash_algorithm",
+    "signature_algorithm",
     "envelope_id",
     "ts",
     "actor",
@@ -43,7 +48,6 @@ class TaskEnvelope:
     target: str
     constraints: dict
     parent_hash: str
-    # These fields are populated only when a Gate-bound request is prepared.
     approval_id: str | None = None
     signature_b64: str | None = None
 
@@ -54,12 +58,12 @@ class TaskEnvelope:
                 raise ValueError(f"{field} required")
         if not isinstance(self.constraints, dict):
             raise ValueError("constraints must be dict")
-        if len(self.parent_hash) != 64:
-            raise ValueError("parent_hash must be 64-hex SHA-256")
+        if len(self.parent_hash) != 128:
+            raise ValueError("parent_hash must be 128-hex BLAKE3-512")
         try:
             bytes.fromhex(self.parent_hash)
         except ValueError as exc:
-            raise ValueError("parent_hash must be 64-hex SHA-256") from exc
+            raise ValueError("parent_hash must be 128-hex BLAKE3-512") from exc
         if self.approval_id is not None and (
             not isinstance(self.approval_id, str) or not self.approval_id.strip()
         ):
@@ -73,10 +77,20 @@ class TaskEnvelope:
     def schema_version(self) -> str:
         return SCHEMA_VERSION
 
+    @property
+    def hash_algorithm(self) -> str:
+        return HASH_ALGORITHM
+
+    @property
+    def signature_algorithm(self) -> str:
+        return SIGNATURE_ALGORITHM
+
     def digest(self) -> str:
-        """Hash the canonical unsigned payload; never hash signature_b64."""
+        """Return 512-bit BLAKE3 over the canonical unsigned payload."""
         body = {
             "schema_version": SCHEMA_VERSION,
+            "hash_algorithm": HASH_ALGORITHM,
+            "signature_algorithm": SIGNATURE_ALGORITHM,
             "envelope_id": self.envelope_id,
             "ts": self.ts,
             "actor": self.actor,
@@ -86,16 +100,16 @@ class TaskEnvelope:
             "parent_hash": self.parent_hash,
             "approval_id": self.approval_id,
         }
-        return hashlib.sha256(_canon(body)).hexdigest()
+        return blake3(_canon(body)).hexdigest(length=64)
 
     def signed(self, signer: Callable[[bytes], bytes]) -> "TaskEnvelope":
-        """Return a signed copy using an owner-controlled injected signer.
+        """Return a signed copy using an owner-controlled ML-DSA-87 signer.
 
-        The signer receives the 32-byte SHA-256 digest. Genesis does not own,
-        generate, or persist the private signing key.
+        The signer receives the 64-byte BLAKE3-512 digest. Genesis does not
+        generate, own, or persist the private signing key.
         """
         if not callable(signer):
-            raise TypeError("an owner-controlled signer callback is required")
+            raise TypeError("an owner-controlled ML-DSA-87 signer callback is required")
         signature = signer(bytes.fromhex(self.digest()))
         if not isinstance(signature, bytes) or not signature:
             raise ValueError("signer must return non-empty signature bytes")
@@ -104,6 +118,8 @@ class TaskEnvelope:
     def to_dict(self) -> dict:
         document = asdict(self)
         document["schema_version"] = SCHEMA_VERSION
+        document["hash_algorithm"] = HASH_ALGORITHM
+        document["signature_algorithm"] = SIGNATURE_ALGORITHM
         document["digest"] = self.digest()
         return document
 
