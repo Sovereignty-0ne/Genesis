@@ -71,7 +71,7 @@ def test_push_main_denied():
 
 def test_valid_constraints_allow():
     d = decide_route("e1", "run tests", "feature-branch", VALID)
-    assert d.route == "devassist"
+    assert d.route == "devassist420"
 
 
 def test_malformed_envelope_id():

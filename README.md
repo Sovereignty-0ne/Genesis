@@ -5,7 +5,7 @@ Origin layer of the Sovereignty stack.
 
 Genesis routes. It never invents authority.
 
-Every TaskEnvelope, route request, and model invocation originates here as a Genesis event before GateOne weighs it and Sovereignty-AI-Gate executes it. Four-layer split: Genesis routes, Gate authorizes, DevAssist executes, Evidence records.
+Every TaskEnvelope, route request, and model invocation originates here as a Genesis event before GateOne weighs it and Sovereignty-AI-Gate executes it. Four-layer split: Genesis routes, Gate authorizes, DevAssist420 executes, Evidence records.
 
 - Offline-first, provider-neutral
 - Dedicated branches per AI (Claude, Grok/Ara, GPT/Codex, Copilot, DuckAI); PRs only, no direct push to main

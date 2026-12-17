@@ -11,7 +11,7 @@ def _make(**kw):
         intent="run",
         target="branch",
         constraints={"approval_id": "a"},
-        parent_hash="0" * 64,
+        parent_hash="0" * 128,
     )
     base.update(kw)
     return TaskEnvelope(**base)
@@ -20,7 +20,7 @@ def _make(**kw):
 def test_digest_stable():
     e = _make()
     assert e.digest() == e.digest()
-    assert len(e.digest()) == 64
+    assert len(e.digest()) == 128
 
 
 def test_frozen_rejects_mutation():
@@ -40,6 +40,6 @@ def test_bad_parent_hash_raises():
 
 
 def test_digest_covers_parent_hash():
-    e1 = _make(parent_hash="0" * 64)
-    e2 = _make(parent_hash="1" * 64)
+    e1 = _make(parent_hash="0" * 128)
+    e2 = _make(parent_hash="1" * 128)
     assert e1.digest() != e2.digest()

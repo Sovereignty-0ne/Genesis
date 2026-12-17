@@ -40,7 +40,7 @@ REQUIRED_CONSTRAINT_KEYS = frozenset({
 @dataclass(frozen=True)
 class RouteDecision:
     envelope_id: str
-    route: str  # deny | human | devassist
+    route: str  # deny | human | devassist420
     reason: str
 
 
@@ -123,6 +123,6 @@ def decide_route(
 
     return RouteDecision(
         envelope_id=envelope_id,
-        route="devassist",
+        route="devassist420",
         reason="allowed: strict constraints satisfied, no escalation trigger",
     )

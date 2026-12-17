@@ -25,7 +25,7 @@ def envelope(intent="inspect", target="workspace", constraints=None):
 
 def test_valid_genesis_handoff_is_only_a_route_proposal():
     handoff = route_genesis_envelope(envelope())
-    assert handoff.decision.route == "devassist"
+    assert handoff.decision.route == "devassist420"
     assert handoff.admitted_for_authorization is True
 
 
