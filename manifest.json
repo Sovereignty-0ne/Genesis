@@ -2,8 +2,18 @@
   "repo": "AppelJr/Genesis",
   "layer": "origin",
   "role": "Genesis routes; never invents authority",
-  "downstream": ["GateOne (weighs)", "Sovereignty-AI-Gate (executes)", "Evidence (records)"],
-  "modules": ["scar-ledger", "task-envelope", "decide-route"],
+  "downstream": [
+    "GateOne (sole final task-bound authorization decision and receipt issuer)",
+    "Sovereignty-AI-Gate (consumes and validates GateOne receipts; policy/capability enforcement; cannot mint authority)",
+    "Sovereignty Risk Engine (runtime risk assessment only; cannot authorize or dispatch)",
+    "DevAssist420 (coordinates platform execution only after GateOne receipt verification)",
+    "SCAR Evidence (records decisions and outcomes; never grants authority)"
+  ],
+  "modules": [
+    "scar-ledger",
+    "task-envelope",
+    "decide-route"
+  ],
   "branch_discipline": "dedicated branches per AI; PRs only; no direct push to main",
   "seed_string": "sovereignty-one:genesis:origin-layer:v0",
   "seed_digest_sha256": "11f6ee3af76fd96e05b6ef3b786395e37c288c26f22f6bc7c4dfd4f693a5ad6a",
@@ -18,5 +28,17 @@
     "actor": "human",
     "event_hash": "76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764",
     "prev": "0000000000000000000000000000000000000000000000000000000000000000"
-  }
+  },
+  "parallel12_manifest": "integration/sovereignty-pipes/company-pipes.json",
+  "parallel12_manifest_owner": "AppelJr/Genesis",
+  "task_envelope_contract": "sovereignty.genesis.task-envelope.v3",
+  "task_envelope_hash_algorithm": "BLAKE3-512",
+  "scar_hash_profile": "BLAKE3-512 for new events; historical SHA3-512 records read/verify only and never rewritten",
+  "scar_signature_profile": "Ed25519 in current GateOne RootOfTrust implementation; ML-DSA-87 SCAR signing and dual-signing are not implemented",
+  "ulpa_accounting_profile": "SHA-256 separate accounting ledger; not a SCAR replacement",
+  "seed_digest_algorithm": "SHA-256 (historical origin manifest seed only)",
+  "genesis_event_hash_algorithm": "SHA-256 (historical origin event only)",
+  "risk_engine_task_digest": "Exact Genesis v3 BLAKE3-512 digest passed through unchanged; Risk Engine does not recompute or reserialize the envelope",
+  "risk_engine_target_binding": "Genesis v3 target is passed unchanged to RiskAssessmentRequest.target_id and owner-approval evidence",
+  "risk_engine_owner_approval_profile": "SOVEREIGNTY-OWNER-APPROVAL-V2; ML-DSA-87 primary plus Ed25519 companion; verified evidence only; GateOne remains final authority"
 }
