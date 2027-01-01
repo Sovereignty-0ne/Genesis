@@ -18,8 +18,8 @@ class GenesisHandoff:
 
     @property
     def admitted_for_authorization(self) -> bool:
-        # "devassist" means route proposal only, never an authorization grant.
-        return self.decision.route == "devassist"
+        # "devassist420" means route proposal only, never an authorization grant.
+        return self.decision.route == "devassist420"
 
 
 def route_genesis_envelope(envelope: TaskEnvelope) -> GenesisHandoff:

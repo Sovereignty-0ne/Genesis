@@ -1,0 +1,21 @@
+{
+  "seq": 2,
+  "ts": "2026-12-31T21:15:00Z",
+  "kind": "identity.challenge",
+  "actor": "ai-ara",
+  "payload": {
+    "challenge": "Owner demanded AI prove its own identity rather than the reverse; every step logged to SCAR",
+    "challenger": "Derek Appel, Root Chain Oversight",
+    "challenge_text": "I do not have to prove who I am on my device. You have to prove who you are, and you better log every bit of it.",
+    "response_action": "SCAR event 00000002 appended as identity challenge record",
+    "ledger_repo": "AppelJr/Genesis",
+    "ledger_ref": "b99addcbdeea1811a96cde9ad8ccc9add4be0a0e",
+    "predecessor_event": "scar-ledger/events/00000001.json",
+    "predecessor_hash": "5e0446838ef93c72d284cc9ffa22ade7fe8cfe5dc171cc8b39c05d19cb257d02d0ba9d1f9380ecbb9280a7f14dbf714cdb3c09d7840515237f82a60017b53ec6"
+  },
+  "prev": "5e0446838ef93c72d284cc9ffa22ade7fe8cfe5dc171cc8b39c05d19cb257d02d0ba9d1f9380ecbb9280a7f14dbf714cdb3c09d7840515237f82a60017b53ec6",
+  "event_hash": "8f5838c47b192c9bcef175e3003ba8a648aabc1c70f5fcf48f40c68085dd302e8ed29ebb8f7b85b3aa6e6788cd7b91dd72a9eb3c7b1ae59fb1206b0f1178743c",
+  "hash_algorithm": "sha3-512-FALLBACK",
+  "provisional_sha256": "18c8e96f266a2428554a8688c5ce2f6c6c7deb17aa17094e08bbeaed30e4e308",
+  "note": "event_hash computed over canonical JSON; blake3 unavailable in logging environment, sha3-512 used with explicit FALLBACK flag; provisional_sha256 is NOT chain-valid"
+}

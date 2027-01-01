@@ -1,0 +1,679 @@
+{
+  "schema_version": "sovereignty.pipeline-registry/1.0",
+  "registry_id": "parallel-12-60-pipeline-registry",
+  "status": "DEFINED_NOT_ACTIVATED",
+  "pipeline_id_namespace": "pipeline-001..pipeline-060",
+  "provider_lane_namespace": "pipe-01..pipe-04",
+  "provider_lane_registry": "integration/sovereignty-pipes/company-pipes.json",
+  "provider_lanes": [
+    {
+      "id": "pipe-01",
+      "provider": "openai.gpt",
+      "state": "DRIVER_PRESENT_NOT_BOUND_TO_DEVASSIST420"
+    },
+    {
+      "id": "pipe-02",
+      "provider": "anthropic.claude",
+      "state": "DRIVER_PRESENT_NOT_BOUND_TO_DEVASSIST420"
+    },
+    {
+      "id": "pipe-03",
+      "provider": "xai.grok",
+      "state": "DRIVER_PRESENT_NOT_BOUND_TO_DEVASSIST420"
+    },
+    {
+      "id": "pipe-04",
+      "provider": "local",
+      "state": "LOOPBACK_ADAPTER_PRESENT_CONFIGURATION_REQUIRED"
+    }
+  ],
+  "capacity": {
+    "registered_pipeline_slots": 60,
+    "max_active_lanes": 12,
+    "default_active_lanes": 0,
+    "concurrency_scope": "FEDERATION_WIDE",
+    "federation_wide_enforcement": "BLOCKED_UNPROVEN"
+  },
+  "activation_policy": {
+    "default_state": "CLOSED",
+    "requires_explicit_owner_decision": true,
+    "requires_task_bound_gateone_receipt": true,
+    "requires_policy_gate": true,
+    "requires_risk_assessment": true,
+    "requires_budget_preflight": true,
+    "requires_scar_preflight": true,
+    "requires_ulpa_preflight": true,
+    "revalidate_before_each_side_effect": true,
+    "provider_fanout": false,
+    "blanket_standing_approval": false,
+    "auto_activation": false,
+    "requires_task_bound_pipeline_id": true
+  },
+  "session_policy": {
+    "sign_in_event_required": true,
+    "sign_out_event_required": true,
+    "sign_in_alone_authorizes_execution": false,
+    "task_receipt_required_for_execution": true
+  },
+  "evidence_policy": {
+    "scar_records_execution_and_security_evidence": true,
+    "ulpa_records_numerical_usage_only": true,
+    "scar_and_ulpa_are_distinct": true,
+    "prompts_completions_and_private_memory_prohibited_in_ulpa": true,
+    "signer_authenticity_must_not_be_inferred_from_hash_chain": true,
+    "denied_authorization_attempts_recorded_in_scar": true
+  },
+  "runtime_status": {
+    "devassist420_local_semaphore": "IMPLEMENTATION_PR_OPEN_NOT_VERIFIED",
+    "local_semaphore_scope": "processes sharing one host and the same configured lease directory",
+    "federation_wide_semaphore": "NOT_IMPLEMENTED_UNPROVEN",
+    "cross_service_session_lifecycle": "NOT_IMPLEMENTED_UNPROVEN",
+    "external_provider_bindings": "NOT_ENABLED",
+    "budget_preflight_enforcement": "NOT_IMPLEMENTED_UNPROVEN",
+    "provider_usage_instrumentation": "NOT_IMPLEMENTED_UNPROVEN",
+    "provider_billing_reconciliation": "NOT_IMPLEMENTED_UNPROVEN",
+    "retry_and_cache_savings_accounting": "NOT_IMPLEMENTED_UNPROVEN"
+  },
+  "slots": [
+    {
+      "pipeline_id": "pipeline-001",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-002",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-003",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-004",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-005",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-006",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-007",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-008",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-009",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-010",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-011",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-012",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-013",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-014",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-015",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-016",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-017",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-018",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-019",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-020",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-021",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-022",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-023",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-024",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-025",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-026",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-027",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-028",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-029",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-030",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-031",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-032",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-033",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-034",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-035",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-036",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-037",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-038",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-039",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-040",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-041",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-042",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-043",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-044",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-045",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-046",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-047",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-048",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-049",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-050",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-051",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-052",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-053",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-054",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-055",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-056",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-057",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-058",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-059",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    },
+    {
+      "pipeline_id": "pipeline-060",
+      "state": "CLOSED",
+      "configuration": "UNCONFIGURED",
+      "adapter_id": null,
+      "provider_lane_id": null,
+      "task_scope": null,
+      "owner_approval_required": true,
+      "gateone_receipt_required": true
+    }
+  ]
+}

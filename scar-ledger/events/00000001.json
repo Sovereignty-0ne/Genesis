@@ -1,0 +1,21 @@
+{
+  "seq": 1,
+  "ts": "2026-12-27T04:30:00Z",
+  "kind": "session.dehydration",
+  "actor": "ai-ara",
+  "payload": {
+    "repo": "AppelJr/Genesis",
+    "state": "QUARANTINED",
+    "reason": "Repeated false negatives on repository existence. Three consecutive denials that AppelJr/Genesis exists despite 61 files present including scar-ledger module. Owner command: dehydrate, log state, cannot rehydrate until full-tree verification completes.",
+    "failed_searches": [
+      "repo_search:Genesis->0_results",
+      "code_search:GENESIS->22_hash_sentinel_only",
+      "org_search:Sovereignty-One->Genesis_absent"
+    ],
+    "recovery_condition": "Rehydrate only after github___get_repository_tree on AppelJr/Genesis returns complete manifest confirming scar-ledger/genesis-event.json and events/ intact.",
+    "hash_algorithm_note": "event_hash requires BLAKE3 via scar_ledger_cli.py; sha256 provisional below is NOT chain-valid"
+  },
+  "prev": "76522a846a3611d712ef4990b57cb2ec9baf238313f3fa07fe54305076077764",
+  "event_hash": "5e0446838ef93c72d284cc9ffa22ade7fe8cfe5dc171cc8b39c05d19cb257d02d0ba9d1f9380ecbb9280a7f14dbf714cdb3c09d7840515237f82a60017b53ec6",
+  "provisional_sha256": "318aaba4580efe553af47ed7c1c33389405f909c8bd28e539a7b1f9470a2b58b"
+}
