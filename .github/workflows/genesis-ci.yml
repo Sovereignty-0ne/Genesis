@@ -2,7 +2,7 @@ name: Genesis CI
 
 on:
   push:
-    branches: ["main", "agent/**", "repair/**"]
+    branches: ["main", "agent/**", "repair/**", "hardening/**"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
       - name: Install test runner
         run: python -m pip install --disable-pip-version-check -r requirements.txt pytest==9.2.0
       - name: Validate Python syntax
-        run: python -m compileall -q decide_route.py task_envelope.py scar_ledger.py scar_ledger_cli.py integration tests
+        run: python -m compileall -q decide_route.py task_envelope.py scar_ledger.py scar_ledger_cli.py integration tests hardening
 
       - name: Validate JSON manifests and provenance
         shell: bash
