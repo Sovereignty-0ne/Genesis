@@ -39,6 +39,32 @@ Unknown constraint keys are rejected. Empty constraints are rejected. A field li
 
 `event_hash` covers `seq`, `ts`, `kind`, `actor`, `payload`, and `prev`. Metadata tampering is detectable by `verify()`.
 
+## Persistent SCAR ledger
+
+The Genesis ledger uses an immutable sequence-zero root at
+`scar-ledger/genesis-event.json` and continues with append-only records in
+`scar-ledger/events/`. A new process or session must reopen this same ledger;
+it must not create a replacement lineage or silently treat an empty directory
+as a verified Genesis history.
+
+Verify the persistent ledger from the repository root:
+
+```sh
+python3 scar_ledger_cli.py verify --events-dir scar-ledger/events
+```
+
+Verification requires the persistent Genesis root and reports the current
+head sequence, event type, actor, timestamp, predecessor hash, event hash,
+and Genesis root hash. A missing or invalid root is a continuity failure, not
+a successful empty-ledger verification. Signed appends reload and verify the
+existing chain before assigning the next sequence; existing event files are
+never overwritten.
+
+The sequence-zero root is the origin of the lineage. Subsequent sessions
+append new events to that lineage and reference the preceding event hash.
+A new installation or intentionally separate lineage must be explicitly
+identified rather than presented as a continuation.
+
 ## Status
 
 Remediation against read-only audit G01–G06 in progress on `grok-branch`. Not security-approved until adversarial tests pass and gates are re-audited.

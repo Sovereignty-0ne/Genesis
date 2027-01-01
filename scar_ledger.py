@@ -136,18 +136,28 @@ class ScarLedger:
         self,
         events_dir: str | Path | None = None,
         genesis_event_path: str | Path | None = None,
+        *,
+        require_genesis: bool = False,
     ) -> None:
         self._events: list[ScarEvent] = []
         self._prev = GENESIS_PREV
         self._events_dir = Path(events_dir) if events_dir is not None else None
         if self._events_dir is not None:
-            self._events_dir.mkdir(parents=True, exist_ok=True)
             default_genesis = self._events_dir.parent / "genesis-event.json"
             self._genesis_path = Path(genesis_event_path) if genesis_event_path else (
                 default_genesis if default_genesis.exists() else None
             )
+            if require_genesis and (
+                self._genesis_path is None
+                or self._genesis_path.is_symlink()
+                or not self._genesis_path.is_file()
+            ):
+                raise ChainBreak("persistent Genesis root missing or invalid; continuity is unproven")
+            self._events_dir.mkdir(parents=True, exist_ok=True)
         else:
             self._genesis_path = Path(genesis_event_path) if genesis_event_path else None
+            if require_genesis:
+                raise ChainBreak("persistent Genesis root requires a durable events directory")
 
     @contextmanager
     def _disk_lock(self) -> Iterator[None]:
@@ -458,9 +468,17 @@ class ScarLedger:
 
     @classmethod
     def load_from_dir(
-        cls, events_dir: str | Path, genesis_event_path: str | Path | None = None
+        cls,
+        events_dir: str | Path,
+        genesis_event_path: str | Path | None = None,
+        *,
+        require_genesis: bool = False,
     ) -> "ScarLedger":
-        ledger = cls(events_dir=events_dir, genesis_event_path=genesis_event_path)
+        ledger = cls(
+            events_dir=events_dir,
+            genesis_event_path=genesis_event_path,
+            require_genesis=require_genesis,
+        )
         with ledger._disk_lock():
             ledger._events = ledger._read_events_from_disk()
             ledger._prev = ledger._events[-1].event_hash if ledger._events else GENESIS_PREV

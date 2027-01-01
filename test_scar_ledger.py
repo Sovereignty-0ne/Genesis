@@ -4,6 +4,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from scar_ledger import (
     event_hash, legacy_genesis_event_hash, legacy_sha3_fallback_event_hash,
     SEED_DIGEST, GENESIS_PREV,
 )
+from scar_ledger_cli import main as scar_ledger_main
 
 
 def make_genesis(path: Path):
@@ -172,6 +174,62 @@ def test_fresh_instance_rehydrates_before_append(tmp_path: Path):
     assert second.seq == 1
     assert second.prev == first_event.event_hash
     assert len(ScarLedger.load_from_dir(tmp_path)) == 2
+
+
+def test_persistent_load_requires_genesis_root(tmp_path: Path):
+    events_dir = tmp_path / "events"
+    events_dir.mkdir()
+    with pytest.raises(ChainBreak, match="persistent Genesis root missing"):
+        ScarLedger.load_from_dir(events_dir, require_genesis=True)
+    assert list(events_dir.iterdir()) == []
+
+
+def test_reopen_preserves_head_and_next_sequence(tmp_path: Path):
+    root_path = tmp_path / "genesis-event.json"
+    root = make_genesis(root_path)
+    events_dir = tmp_path / "events"
+
+    first_session = ScarLedger.load_from_dir(events_dir, require_genesis=True)
+    assert first_session.latest() is not None
+    assert first_session.latest().seq == 0
+    assert first_session.latest().event_hash == root["event_hash"]
+
+    first = first_session.append(
+        "session.started", "human", {"session": "one"}, "2026-12-30T12:00:00Z"
+    )
+    reopened = ScarLedger.load_from_dir(events_dir, require_genesis=True)
+    assert reopened.latest().seq == 1
+    assert reopened.latest().event_hash == first.event_hash
+
+    second = ScarLedger(events_dir=events_dir, require_genesis=True).append(
+        "session.started", "human", {"session": "two"}, "2026-12-30T12:01:00Z"
+    )
+    assert second.seq == 2
+    assert second.prev == first.event_hash
+
+    final = ScarLedger.load_from_dir(events_dir, require_genesis=True)
+    assert final.latest().seq == 2
+    assert final.latest().event_hash == second.event_hash
+    assert len(final) == 3
+
+
+def test_cli_verify_reports_persistent_head(tmp_path: Path, monkeypatch, capsys):
+    root_path = tmp_path / "genesis-event.json"
+    make_genesis(root_path)
+    events_dir = tmp_path / "events"
+    event = ScarLedger.load_from_dir(events_dir, require_genesis=True).append(
+        "session.started", "human", {"session": "cli"}, "2026-12-30T12:02:00Z"
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["scar_ledger_cli.py", "verify", "--events-dir", str(events_dir)]
+    )
+    assert scar_ledger_main() == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output["status"] == "PASS"
+    assert output["head_seq"] == event.seq
+    assert output["head_hash"] == event.event_hash
+    assert output["head_prev"] == event.prev
+    assert output["genesis_hash"] == json.loads(root_path.read_text())["event_hash"]
 
 
 def test_tampered_disk_chain_blocks_append(tmp_path: Path):
