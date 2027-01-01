@@ -16,7 +16,7 @@
   · Real WebCrypto: SHA-256, SHA-512, HKDF, PBKDF2, AES-GCM,
     Ed25519, X25519, WebAuthn, Merkle trees.
   · Native ML-DSA-87 preferred when window.sovereignNative.mldsa87 is present.
-  · Hawk removed (broken + NIST withdrawn). No Falcon. No Hawk.
+  · Hawk removed (broken + NIST withdrawn). FN-DSA (Falcon-derived) is retained; FIPS 206 remains in development.
   · Designed to be learned like tying a shoe — story first,
     practice second, mastery third, legacy fourth.
   · Every lesson rewrites itself using your own memories,
@@ -385,7 +385,7 @@ This memory will be cryptographically sealed and can be passed to your children,
    SOVEREIGN MEMORY · APP
    ============================================================ */
 
-const VERSION = "2.1.0";
+const VERSION = "2.3.0";
 const STORAGE_KEY = "sovereign_v2";
 
 /* ---------- THEMES (dark only, no orange — SCAR) ---------- */
@@ -439,6 +439,59 @@ function b64d(s){ return Uint8Array.from(atob(s),c=>c.charCodeAt(0)); }
 async function sha256(data){ return subtle.digest("SHA-256", typeof data==="string"?te.encode(data):data); }
 async function sha512(data){ return subtle.digest("SHA-512", typeof data==="string"?te.encode(data):data); }
 
+/* FIPS 202 SHA3-512 — self-contained local implementation.
+   BigInt implementation is for learning/portable offline use; it is not
+   constant-time and is not a FIPS 140-validated cryptographic module. */
+const SHA3_MASK = (1n << 64n) - 1n;
+const SHA3_RC = [
+  "0000000000000001","0000000000008082","800000000000808a","8000000080008000",
+  "000000000000808b","0000000080000001","8000000080008081","8000000000008009",
+  "000000000000008a","0000000000000088","0000000080008009","000000008000000a",
+  "000000008000808b","800000000000008b","8000000000008089","8000000000008003",
+  "8000000000008002","8000000000000080","000000000000800a","800000008000000a",
+  "8000000080008081","8000000000008080","0000000080000001","8000000080008008"
+].map(x=>BigInt("0x"+x));
+const SHA3_ROT = [[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
+function sha3Rotl64(x,n){
+  if(n===0)return x;
+  const k=BigInt(n);
+  return ((x<<k)|(x>>(64n-k)))&SHA3_MASK;
+}
+function sha3Permute(state){
+  for(const rc of SHA3_RC){
+    const c=Array(5),d=Array(5),b=Array(25).fill(0n);
+    for(let x=0;x<5;x++)c[x]=state[x]^state[x+5]^state[x+10]^state[x+15]^state[x+20];
+    for(let x=0;x<5;x++)d[x]=c[(x+4)%5]^sha3Rotl64(c[(x+1)%5],1);
+    for(let y=0;y<5;y++)for(let x=0;x<5;x++)state[x+5*y]^=d[x];
+    for(let y=0;y<5;y++)for(let x=0;x<5;x++)b[y+5*((2*x+3*y)%5)]=sha3Rotl64(state[x+5*y],SHA3_ROT[x][y]);
+    for(let y=0;y<5;y++)for(let x=0;x<5;x++)state[x+5*y]=b[x+5*y]^((~b[(x+1)%5+5*y])&b[(x+2)%5+5*y]);
+    state[0]^=rc;
+  }
+}
+function sha3_512(data){
+  const bytes=typeof data==="string" ? te.encode(data) :
+    (data instanceof ArrayBuffer ? new Uint8Array(data) :
+    (ArrayBuffer.isView(data) ? new Uint8Array(data.buffer,data.byteOffset,data.byteLength) : new Uint8Array(data)));
+  const rate=72,state=Array(25).fill(0n);
+  let offset=0;
+  while(offset+rate<=bytes.length){
+    for(let i=0;i<rate;i++)state[Math.floor(i/8)]^=BigInt(bytes[offset+i])<<BigInt((i%8)*8);
+    sha3Permute(state); offset+=rate;
+  }
+  const block=new Uint8Array(rate);
+  block.set(bytes.slice(offset));
+  block[bytes.length-offset]^=0x06;
+  block[rate-1]^=0x80;
+  for(let i=0;i<rate;i++)state[Math.floor(i/8)]^=BigInt(block[i])<<BigInt((i%8)*8);
+  sha3Permute(state);
+  const out=new Uint8Array(64);
+  for(let i=0;i<64;i++)out[i]=Number((state[Math.floor(i/8)]>>BigInt((i%8)*8))&255n);
+  return out;
+}
+const SHA3_512_KAT_PASS =
+  buf2hex(sha3_512(""))==="a69f73cca23a9ac5c8b567dc185a756e97c982164fe25859e0d1dcc1475c80a615b2123af1f5f94c11e3e9402c3ac558f500199d95b6d3e301758586281dcd26" &&
+  buf2hex(sha3_512("abc"))==="b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0";
+
 async function pbkdf2(password, salt, iterations=200000, length=32){
   const baseKey = await subtle.importKey("raw", te.encode(password), "PBKDF2", false, ["deriveBits"]);
   const bits = await subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"}, baseKey, length*8);
@@ -463,7 +516,7 @@ async function aesDecryptString(packet, rawKey){
 
 /* ============================================================
    CRYPTO LAYER — Native ML-DSA-87 preferred, Ed25519 fallback
-   Hawk removed (broken + NIST withdrawn). No Falcon. No Hawk.
+   Hawk removed (broken + NIST withdrawn). FN-DSA (Falcon-derived) is retained; FIPS 206 remains in development.
    Native bridge expected at window.sovereignNative.mldsa87:
      { generate(), sign(msg, priv), verify(msg, sig, pub), fingerprint(pub) }
    ============================================================ */
@@ -535,10 +588,15 @@ async function cryptoCapabilities(){
     ed25519: false,
     x25519: false,
     mldsa87: hasNativeMLDSA(),
-    webauthn: !!(window.PublicKeyCredential)
+    webauthn: !!(window.isSecureContext && window.PublicKeyCredential),
+    secureContext: !!window.isSecureContext,
+    localStorage: false,
+    sha3_512: SHA3_512_KAT_PASS,
   };
   try{ await subtle.generateKey({name:"Ed25519"},false,["sign","verify"]); out.ed25519=true; }catch{}
   try{ await subtle.generateKey({name:"X25519"},false,["deriveBits"]); out.x25519=true; }catch{}
+
+  try{ const k="__sovereign_memory_probe__"; localStorage.setItem(k,"1"); localStorage.removeItem(k); out.localStorage=true; }catch{}
   return out;
 }
 
@@ -593,7 +651,7 @@ const TOPICS = [
     one:"A fingerprint stamp for any data — change one grain, change the entire stamp.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"The Fingerprint Smith looks at anything you bring her — a letter, a song, your name, ${ctx.name ? "the name <b>"+ctx.name+"</b>" : "your story"} — and stamps a unique 64-character fingerprint. Change one comma. Stamp is completely different. Forever."</div>
+        <div class="mnemonic">"The Fingerprint Smith looks at anything you bring her — a letter, a song, your name, ${ctx.name ? "the name <b>"+escape(ctx.name)+"</b>" : "your story"} — and stamps a unique 64-character fingerprint. Change one comma. Stamp is completely different. Forever."</div>
         <p>SHA-256 is a <b>one-way</b> hash. You can hash easily. You cannot un-hash. The fingerprint reveals nothing about the original — but the same input always produces the same fingerprint.</p>
         <p><b>Why the name?</b> SHA = Secure Hash Algorithm. 256 = the output is always exactly 256 bits, which we usually write as 64 hexadecimal characters.</p>
       `,
@@ -611,7 +669,7 @@ const TOPICS = [
         <p>SHA-256 chops your input into 512-bit blocks, mixes them through 64 rounds of bit-rotations, additions, and XORs, and emits a 256-bit result.</p>
         <div class="visual">"hello"                  → 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
 "hello."                 → bf3dba41bc01b3ba17e9c84210cda1ce0d3787d3327d2cd9c2bb8f4cc7af4ce6
-"${ctx.name||"your name"}" → ${ctx.nameHashShort}…</div>
+"${escape(ctx.name||"your name")}" → ${ctx.nameHashShort}…</div>
         <p>Two inputs that differ by a single character produce hashes that share <b>zero</b> useful similarity. This is called the <b>avalanche effect</b>.</p>
       `,
       practice: { run:"sha256_avalanche" },
@@ -623,7 +681,7 @@ const TOPICS = [
         ]
       },
       legacy: ctx=>`
-        <p>Pass this down to ${ctx.heirName||"your descendants"}:</p>
+        <p>Pass this down to ${escape(ctx.heirName||"your descendants")}:</p>
         <div class="mnemonic">"Tiny choices change the whole fingerprint of a life. The smith does not forget. Choose your inputs with care."</div>
       `
     }
@@ -640,7 +698,7 @@ const TOPICS = [
       `,
       why: ctx=>`
         <h3>Why have two hash families?</h3>
-        <p>Cryptography that protects ${ctx.heirName||"your great-grandchildren"} must survive things we cannot predict. If a mathematical weakness is ever found in SHA-2, SHA-3 is ready. <b>Diversity is defense.</b></p>
+        <p>Cryptography that protects ${escape(ctx.heirName||"your great-grandchildren")} must survive things we cannot predict. If a mathematical weakness is ever found in SHA-2, SHA-3 is ready. <b>Diversity is defense.</b></p>
         <ul>
           <li>Same security guarantees as SHA-2</li>
           <li>Completely different internal design</li>
@@ -684,7 +742,7 @@ const TOPICS = [
           <li>Streaming integrity — hash as you receive</li>
           <li>Content-addressed storage (everything named by its hash)</li>
         </ul>
-        <p>Your memories will fit in a heartbeat. But the photos and voice notes you leave for ${ctx.heirName||"your descendants"} — that's where BLAKE3 earns its keep.</p>
+        <p>Your memories will fit in a heartbeat. But the photos and voice notes you leave for ${escape(ctx.heirName||"your descendants")} — that's where BLAKE3 earns its keep.</p>
       `,
       how: ctx=>`
         <div class="visual">[chunk 1] [chunk 2] [chunk 3] [chunk 4]
@@ -717,7 +775,7 @@ const TOPICS = [
         <p>A password like "loveletter1995" is short, guessable, weak. PBKDF2 takes that password and runs it through a hash function 100,000 or 600,000 times — turning the work of trying every guess into months instead of milliseconds.</p>
       `,
       why: ctx=>`
-        <p>Every password manager you've ever used relies on this. So does every encrypted backup. Including the vault you'll export to ${ctx.heirName||"your child"} — they'll type a passphrase, PBKDF2 will spend two seconds hammering on it, and out comes a 256-bit key.</p>
+        <p>Every password manager you've ever used relies on this. So does every encrypted backup. Including the vault you'll export to ${escape(ctx.heirName||"your child")} — they'll type a passphrase, PBKDF2 will spend two seconds hammering on it, and out comes a 256-bit key.</p>
       `,
       how: ctx=>`
         <div class="visual">passphrase + salt
@@ -823,7 +881,7 @@ parallelism: 4 ────────►  cores split the work
         <p>X25519 is the modern incarnation of Diffie-Hellman key exchange, on the Curve25519 elliptic curve. It is the foundation of TLS, Signal, WireGuard, and SSH.</p>
       `,
       why: ctx=>`
-        <p>Without X25519, the modern internet has no privacy. Every HTTPS connection you make, every encrypted message you send ${ctx.heirName||"your loved ones"} — begins with a key exchange like this one.</p>
+        <p>Without X25519, the modern internet has no privacy. Every HTTPS connection you make, every encrypted message you send ${escape(ctx.heirName||"your loved ones")} — begins with a key exchange like this one.</p>
       `,
       how: ctx=>`
         <div class="visual">Alice                              Bob
@@ -851,7 +909,7 @@ shared = X25519(priv_A, pub_B) = X25519(priv_B, pub_A)</div>
     one:"Sign with a private key. Anyone with the public key can verify it was you.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"You hold the signet ring. You press it into hot wax — the seal is unique to your ring. Anyone in the kingdom can hold the wax up to your <i>public shape</i> and confirm: yes, this came from ${ctx.name||"the king"}. No one else can press the same seal."</div>
+        <div class="mnemonic">"You hold the signet ring. You press it into hot wax — the seal is unique to your ring. Anyone in the kingdom can hold the wax up to your <i>public shape</i> and confirm: yes, this came from ${escape(ctx.name||"the king")}. No one else can press the same seal."</div>
         <p>Ed25519 is the modern signature scheme — fast, small (64-byte signatures), deterministic, and proven secure. Every memory you seal here is signed with your Ed25519 key. Your descendants can verify, forever, that it was truly you who wrote it.</p>
       `,
       why: ctx=>`
@@ -1035,7 +1093,7 @@ Login:    site sends challenge → device signs with priv_key (biometric unlock)
       why: ctx=>`
         <h3>"Harvest now, decrypt later"</h3>
         <p>Adversaries are recording encrypted traffic today, storing it for the day quantum computers can break it. Anything you encrypt with X25519 alone — including this vault — may be readable in 20 years.</p>
-        <p>By the time ${ctx.heirName||"your children"} inherit this app, ML-KEM hybrid encryption (X25519 + ML-KEM together) should be standard. Upgrade willingly when it arrives.</p>
+        <p>By the time ${escape(ctx.heirName||"your children")} inherit this app, ML-KEM hybrid encryption (X25519 + ML-KEM together) should be standard. Upgrade willingly when it arrives.</p>
       `,
       how: ctx=>`
         <div class="visual">Alice generates (priv, pub)         Bob has pub
@@ -1062,7 +1120,7 @@ decapsulate(priv, ciphertext) ─► same shared_secret</div>
 
   /* ============ 14. ML-DSA ============ */
   {
-    id:"mldsa", name:"ML-DSA (Dilithium)", emoji:"🛰️", unlockAt:14, family:"Post-Quantum",
+    id:"mldsa", name:"ML-DSA (formerly Dilithium)", emoji:"🛰️", unlockAt:14, family:"Post-Quantum",
     one:"Native ML-DSA-87 (FIPS 204) — live preferred signer for this vault. Hawk removed.",
     rungs:{
       story: ctx=>`
@@ -1091,44 +1149,63 @@ verify with pub_key  ─►  TRUE / FALSE
 
   /* ============ 15. Falcon + Falcon Tree ============ */
   {
-    id:"falcon", name:"Falcon + Falcon Tree", emoji:"🦅", unlockAt:15, family:"Post-Quantum",
-    one:"Compact lattice signatures — smaller than ML-DSA, used where size matters.",
+    id:"falcon", name:"Falcon lineage → FN-DSA", emoji:"🦅", unlockAt:15, family:"Post-Quantum",
+    one:"Falcon is the Round 3 algorithm lineage; FN-DSA is its NIST standardization successor.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"The falcon's signature is small enough to tie to a leg. ML-DSA's is a scroll the falcon cannot carry. When size matters — embedded devices, blockchains, certificates — the falcon flies."</div>
-        <p>Falcon was selected alongside ML-DSA in the NIST post-quantum competition. Standardized as <b>FIPS 206</b>. Based on <b>NTRU lattices</b>. Signatures are ~666 bytes — much smaller than ML-DSA's 2.4 KB.</p>
+        <div class="mnemonic">"Keep the falcon in the family history; update the name of the standard without rewriting the past."</div>
+        <p><b>Falcon</b> was submitted to the NIST Post-Quantum Cryptography process in Round 3. <b>FN-DSA</b> is the Falcon-derived standardization effort associated with FIPS 206. FIPS 206 remains in development in this journal's standards snapshot; do not treat a Round 3 Falcon implementation as FN-DSA-conformant.</p>
+        <p>Falcon-512 signatures are approximately 666 bytes. Signature sizes depend on the parameter set; avoid comparing Falcon-512 with a generic ML-DSA figure.</p>
       `,
       why: ctx=>`
-        <h3>Falcon Trees — the lineage structure</h3>
-        <p>Falcon's key generation builds a binary tree called the <b>Falcon tree</b>, used to sample short lattice vectors. The tree shape lets one root key authorize many leaves — perfect for representing a family lineage where ${ctx.name||"you"} are the root and ${ctx.heirName||"your descendants"} are the branches.</p>
+        <h3>What the Falcon sampling tree actually does</h3>
+        <p>The tree is an internal structure used by Falcon's trapdoor-based sampling procedure to generate short lattice vectors. It is not a family tree, delegated-key hierarchy, or authorization mechanism.</p>
       `,
       how: ctx=>`
-        <div class="visual">Root key (Falcon master)
-       │
-   ┌───┴───┐
-   leaf    leaf       (children)
-   │       │
- ┌─┴─┐   ┌─┴─┐
-leaf leaf leaf leaf   (grandchildren)</div>
+        <div class="visual">Falcon lineage (historical algorithm)
+                  │
+                  ▼
+          FN-DSA standardization
+                  │
+          FIPS 206 work in progress</div>
+        <p>Algorithm lineage and standards conformance are separate facts. A library exposing Falcon Round 3 does not become an FN-DSA implementation merely by changing its label.</p>
       `,
       practice: { run:"falcon_concept" },
       mastery: {
         questions:[
-          { q:"Falcon signatures are smaller than ML-DSA's because they use…", a:1, opts:["AES","NTRU lattices","Elliptic curves","Hash trees"] },
-          { q:"Falcon trees enable…", a:2, opts:["Faster hashing","Smaller ciphertexts","Hierarchical signing structures","Quantum invisibility"] },
+          { q:"Falcon is best described as…", a:1, opts:["A symmetric cipher","A Round 3 post-quantum signature submission","A key-encapsulation mechanism","A Merkle tree"] },
+          { q:"Does a Falcon Round 3 implementation automatically prove FN-DSA conformance?", a:1, opts:["Yes, names are interchangeable","No; the standardization procedure and conformance evidence must match","Only when run offline","Only when paired with X25519"] },
         ]
       },
-      legacy: ctx=>`<div class="mnemonic">"A small signature can carry the weight of a name across generations, if the lineage is properly rooted."</div>`
+      legacy: ctx=>`<div class="mnemonic">"Preserve the Falcon lineage. Record the standard's evolution honestly. Never turn a historical implementation into a false conformance claim."</div>`
+    }
+  },
+
+  /* ============ 16. Shamir Secret Sharing ============ */
+  {
+    id:"shamir", name:"Shamir Secret Sharing", emoji:"🗝️", unlockAt:16, family:"Key Recovery",
+    one:"Split a secret into shares so any chosen threshold can reconstruct it.",
+    rungs:{
+      story: ctx=>"<div class='mnemonic'>A family keeps five sealed pieces of a recovery phrase. Any three can bring it back together. One or two alone are not enough.</div><p>Shamir Secret Sharing uses a random polynomial over a finite field. The secret is its constant term. Each share is a point on that polynomial; the threshold reconstructs the value at zero.</p>",
+      why: ctx=>"<p>Threshold sharing can reduce dependence on one recovery holder or storage location. It is useful for splitting key-recovery material under a carefully designed custody policy.</p><p><b>Boundary:</b> enough shares enable reconstruction. They do not establish identity, grant authorization, or prove that the person reconstructing the secret may use it.</p>",
+      how: ctx=>"<div class='visual'>secret = f(0)\nf(x) = secret + a1*x + ... + a(k-1)*x^(k-1) mod p\nAny k distinct shares interpolate f(0)</div><p>The polynomial degree is k−1. Field parameters and distinct nonzero share coordinates matter. Production schemes also need authenticated share handling and a reviewed implementation.</p>",
+      practice:{run:"shamir_lab"},
+      mastery:{questions:[
+        {q:"In a (3,5) scheme, how many shares are required?",a:2,opts:["One","Two","Three","Five"]},
+        {q:"Does possession of enough shares automatically grant authorization?",a:1,opts:["Yes","No; authorization is separate","Only offline","Only with provider approval"]},
+        {q:"What is the polynomial constant term?",a:0,opts:["The secret","The share count","The highest coefficient","The public identity"]}
+      ]},
+      legacy:ctx=>"<div class='mnemonic'>Distribute recovery carefully. Keep authority separate. A recovered key is not permission.</div>"
     }
   },
 
   /* ============ 17. Merkle Trees ============ */
   {
-    id:"merkle", name:"Merkle Trees", emoji:"🌲", unlockAt:16, family:"Structures",
+    id:"merkle", name:"Merkle Trees", emoji:"🌲", unlockAt:17, family:"Structures",
     one:"Summarize millions of things into one tiny hash — change anything, and the summary changes.",
     rungs:{
       story: ctx=>`
-        <div class="mnemonic">"Every memory in your vault is a leaf on a tree. Pairs of leaves combine into branches. Branches into bigger branches. At the very top — one single root. Forge any memory, even just one — the root changes. ${ctx.heirName||"Your descendants"} only need to remember that root to prove all ${ctx.memCount} memories are real."</div>
+        <div class="mnemonic">"Every memory in your vault is a leaf on a tree. Pairs of leaves combine into branches. Branches into bigger branches. At the very top — one single root. Forge any memory, even just one — the root changes. ${escape(ctx.heirName||"Your descendants")} only need to remember that root to prove all ${ctx.memCount} memories are real."</div>
       `,
       why: ctx=>`
         <ul>
@@ -1162,7 +1239,7 @@ leaf leaf leaf leaf   (grandchildren)</div>
 
   /* ============ 18. X.509 + RFC 8410 ============ */
   {
-    id:"x509", name:"X.509 + RFC 8410", emoji:"📜", unlockAt:17, family:"Structures",
+    id:"x509", name:"X.509 + RFC 8410", emoji:"📜", unlockAt:18, family:"Structures",
     one:"Standard format for binding a name (or a family) to a public key — recognizable worldwide.",
     rungs:{
       story: ctx=>`
@@ -1174,8 +1251,8 @@ leaf leaf leaf leaf   (grandchildren)</div>
       `,
       how: ctx=>`
         <div class="visual">CERTIFICATE
-  ├─ Subject:   "${ctx.name||"You"}"
-  ├─ Issued by: "${ctx.name||"You"}" (self-signed)
+  ├─ Subject:   "${escape(ctx.name||"You")}"
+  ├─ Issued by: "${escape(ctx.name||"You")}" (self-signed)
   ├─ Public Key: Ed25519  (OID per RFC 8410)
   ├─ Valid:      2026 — 2126
   └─ Signature:  Ed25519(everything above)</div>
@@ -1214,20 +1291,22 @@ const PRACTICE = {
     }
   },
   sha3_compare: {
-    title:"SHA-256 vs SHA-512 side by side",
+    title:"SHA-3-512 — local FIPS 202 implementation",
     render(){ return `
       <input id="px-input" placeholder="Type a phrase" value="${escape(App.ctx().lastMemoryText.slice(0,60)||"the truth lasts")}"/>
-      <div class="visual" id="px-out">…</div>
-      <p class="muted">SHA-2 and SHA-3 produce completely different fingerprints for the same input — two independent guarantees of integrity.</p>
+      <div class="visual" id="px-out">Running local SHA3-512 self-test…</div>
+      <p class="muted">Runs the bundled pure-JavaScript SHA3-512 implementation offline. Startup known-answer checks cover the empty message and "abc". BigInt implementation is educational/portable, not constant-time or FIPS 140 validated.</p>
     `;},
     bind(){
-      const i = $("#px-input"), o = $("#px-out");
-      const run = async ()=>{
-        const a = buf2hex(await sha256(i.value || " "));
-        const b = buf2hex(await sha512(i.value || " "));
-        o.textContent = `SHA-256 (32 bytes):\n${a}\n\nSHA-512 (64 bytes):\n${b}`;
+      const i=$("#px-input"),o=$("#px-out"); let generation=0;
+      const run=()=>{
+        const current=++generation;
+        if(!SHA3_512_KAT_PASS){o.textContent="FAIL · SHA3-512 known-answer self-test failed. Output suppressed.";return;}
+        const digest=buf2hex(sha3_512(i.value||" "));
+        if(current!==generation)return;
+        o.textContent=`SHA3-512 · LOCAL EXECUTION · KAT PASS\\n${digest}`;
       };
-      i.addEventListener("input", run); run();
+      i.addEventListener("input",run); run();
     }
   },
   blake3_concept: {
@@ -1237,7 +1316,7 @@ const PRACTICE = {
       return `
         <p>Your last few memories, hashed in parallel, then combined like a Merkle tree:</p>
         <div class="visual" id="px-out">computing…</div>
-        <p class="muted">BLAKE3 uses this internally — but in WebCrypto we use SHA-256 to demonstrate the structure.</p>
+        <p class="muted">This activity demonstrates a tree structure using SHA-256. It does not execute BLAKE3.</p>
       `;
     },
     async bind(){
@@ -1263,16 +1342,17 @@ const PRACTICE = {
       const o=$("#px-out"); const pw=$("#px-pw").value; const iter=+$("#px-iter").value;
       o.textContent="Deriving…";
       const t0=performance.now();
-      const salt = await sha256(pw); // stable salt for demo
-      const key = await pbkdf2(pw, new Uint8Array(salt), iter);
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const key = await pbkdf2(pw, salt, iter);
+      const fingerprint = buf2hex(await sha256(key));
       const dt = (performance.now()-t0).toFixed(1);
-      o.textContent = `Derived in ${dt} ms with ${iter.toLocaleString()} iterations:\n${buf2hex(key)}`;
+      o.textContent = `PBKDF2-HMAC-SHA-256 executed locally in ${dt} ms with ${iter.toLocaleString()} iterations.\\nRandom salt: ${buf2hex(salt)}\\nDerived-key fingerprint (not the key): ${fingerprint}\\n\\nThis is PBKDF2, not Argon2.`;
     }
   },
   argon_concept: {
     title:"Memory-hard derivation — concept",
     render(){ return `
-      <p>WebCrypto doesn't ship Argon2 yet, but the principle is the same: spend <b>memory</b> on top of CPU time. Below we use PBKDF2 with rising iterations to show the time/cost curve.</p>
+      <p><b>STATUS: ARGON2 NOT EXECUTED.</b> This benchmark runs PBKDF2-HMAC-SHA-256 only, with increasing iteration counts. It demonstrates a CPU-cost curve; it does not demonstrate Argon2's memory-hard behavior and must not be treated as an Argon2 benchmark.</p>
       <button onclick="PRACTICE.argon_concept.go()" class="primary">Run cost benchmark</button>
       <div class="visual" id="px-out">…</div>
     `;},
@@ -1299,14 +1379,14 @@ const PRACTICE = {
     async go(){
       const o=$("#px-out");
       const master = crypto.getRandomValues(new Uint8Array(32));
-      const salt = te.encode("sovereign-memory-demo");
+      const salt = crypto.getRandomValues(new Uint8Array(16));
       const labels = ["encrypt-outgoing","authenticate-outgoing","encrypt-incoming","authenticate-incoming"];
-      const out = [`MASTER:\n${buf2hex(master)}\n`];
+      const out = ["HKDF-SHA-256 · local execution",`Salt fingerprint: ${buf2hex(await sha256(salt)).slice(0,32)}`];
       for(const label of labels){
         const k = await hkdf(master, salt, label);
-        out.push(`${label}:\n${buf2hex(k)}\n`);
+        out.push(`${label} key fingerprint: ${buf2hex(await sha256(k)).slice(0,32)}`);
       }
-      o.textContent = out.join("\n");
+      o.textContent = out.join("\n") + "\nRaw master and derived key bytes are not displayed.";
     }
   },
   x25519_demo: {
@@ -1325,7 +1405,8 @@ const PRACTICE = {
         const sA = await x25519Derive(A.priv, B.pub);
         const sB = await x25519Derive(B.priv, A.pub);
         const match = buf2hex(sA)===buf2hex(sB);
-        o.textContent = `Alice derived: ${buf2hex(sA).slice(0,40)}…\nBob   derived: ${buf2hex(sB).slice(0,40)}…\n\nMATCH: ${match ? "✅ identical secret, never sent across the wire" : "❌ failed"}`;
+        const fpA=buf2hex(await sha256(sA)),fpB=buf2hex(await sha256(sB));
+        o.textContent = `Alice shared-secret fingerprint: ${fpA}\nBob shared-secret fingerprint:   ${fpB}\n\nMATCH: ${match ? "PASS · both sides derived the same secret" : "FAIL"}\n\nThe secret itself is not displayed. This demo does not authenticate the peer; production protocols need authenticated key exchange.`;
       }catch(e){
         o.textContent = `X25519 not available in this browser yet.\nError: ${e.message}`;
       }
@@ -1370,7 +1451,7 @@ const PRACTICE = {
   chacha_concept: {
     title:"Stream cipher mental model",
     render(){ return `
-      <p>ChaCha20 isn't in WebCrypto, but the model is simple: XOR with a keystream. Here we generate a fake keystream and XOR your text to show the symmetry.</p>
+      <p><b>EDUCATIONAL SIMULATION ONLY.</b> This activity generates random bytes and demonstrates XOR symmetry. It does not implement ChaCha20, does not provide authenticated encryption, and must not be used to protect data.</p>
       <input id="px-msg" value="hello"/>
       <button onclick="PRACTICE.chacha_concept.go()" class="primary">Encrypt & decrypt</button>
       <div class="visual" id="px-out">…</div>
@@ -1392,7 +1473,7 @@ decrypted: "${td.decode(pt)}"`;
   poly_concept: {
     title:"Authentication tags",
     render(){ return `
-      <p>AES-GCM uses a Poly1305-like construction internally. Encrypt, get a tag. Tamper with the ciphertext, watch verification fail.</p>
+      <p>AES-GCM uses GHASH, not Poly1305. This activity does not execute Poly1305. Encrypt, get a tag. Tamper with the ciphertext, watch verification fail.</p>
       <input id="px-msg" value="${escape(App.ctx().name||"truth")}"/>
       <button onclick="PRACTICE.poly_concept.go(false)" class="primary">Encrypt & decrypt clean</button>
       <button onclick="PRACTICE.poly_concept.go(true)">Encrypt then tamper</button>
@@ -1451,14 +1532,15 @@ ${packet.ct}`;
   webauthn_demo: {
     title:"Create a real passkey on this device",
     render(){ return `
-      <p>This will prompt your device's biometric (Face ID, Touch ID, Windows Hello, security key) to create a real WebAuthn credential. Stays on your device only.</p>
+      <p>This attempts real WebAuthn credential creation using the current origin's relying-party context. It requires a secure context (HTTPS or eligible localhost), a supported authenticator, and user consent. Its challenge is generated locally, so this is a credential-creation demonstration—not a complete account registration or login flow. A relying party must issue and verify a challenge and store the public credential.</p>
       <button onclick="PRACTICE.webauthn_demo.go()" class="primary">Create passkey now</button>
       <div class="visual" id="px-out">…</div>
     `;},
     bind(){},
     async go(){
       const o=$("#px-out");
-      if(!window.PublicKeyCredential){ o.textContent="WebAuthn not supported in this browser."; return; }
+      if(!window.isSecureContext){ o.textContent="UNAVAILABLE · WebAuthn requires a secure context (HTTPS or eligible localhost)."; return; }
+      if(!window.PublicKeyCredential || !navigator.credentials){ o.textContent="UNAVAILABLE · WebAuthn is not exposed by this runtime."; return; }
       try{
         const challenge = crypto.getRandomValues(new Uint8Array(32));
         const userId = crypto.getRandomValues(new Uint8Array(16));
@@ -1503,12 +1585,54 @@ const sig = await crypto.subtle.sign({name:"ML-DSA-65"}, kp.privateKey, message)
     bind(){}
   },
   falcon_concept: {
-    title:"Falcon — compact quantum signatures",
+    title:"Falcon / FN-DSA status — implementation honesty",
     render(){ return `
-      <p>Falcon's smaller signatures (~666 bytes) make it attractive for embedded devices, blockchains, and constrained certificates.</p>
-      <p>The <b>Falcon tree</b> structure inside its key generation mirrors a family tree — root key at top, leaves at bottom — making it conceptually elegant for generational signing schemes.</p>
+      <p><b>STATUS: NOT IMPLEMENTED IN THIS JOURNAL BUILD.</b> This activity does not generate Falcon or FN-DSA signatures.</p>
+      <p>Falcon is the historical Round 3 submission. FN-DSA is its Falcon-derived standardization effort. A genuine activity requires a vetted implementation matching the applicable FIPS 206 procedure and passing known-answer, negative, and interoperability tests.</p>
+      <p>A Falcon Round 3 library must be labeled Falcon, not FN-DSA. No signature or conformance claim is made here.</p>
     `;},
     bind(){}
+  },
+  shamir_lab: {
+    title:"Shamir threshold-share builder",
+    _shares:[], _threshold:0, _secret:"",
+    render(){return "<p>Interactive Shamir Secret Sharing over F257. Coefficients use crypto.getRandomValues. Educational only: JavaScript BigInt is not constant-time, shares are unauthenticated, and nothing is saved. Never use real keys here.</p><label>Demo phrase</label><input id='shamir-secret' maxlength='128' value='A memory worth preserving'><div class='grid grid-2'><div><label>Threshold k</label><input id='shamir-k' type='number' min='2' max='8' value='3'></div><div><label>Total shares n</label><input id='shamir-n' type='number' min='2' max='8' value='5'></div></div><button onclick='PRACTICE.shamir_lab.split()' class='primary'>Create shares</button><div id='shamir-shares'></div><button onclick='PRACTICE.shamir_lab.recover()'>Reconstruct selected shares</button><div id='shamir-result' class='visual'>Create shares, then select exactly k.</div>";},
+    bind(){this._shares=[];this._threshold=0;this._secret="";},
+    mod(v){const r=v%257n;return r<0n?r+257n:r;},
+    inv(v){let b=this.mod(v),e=255n,r=1n;while(e>0n){if(e&1n)r=this.mod(r*b);b=this.mod(b*b);e>>=1n;}if(this.mod(v)===0n)throw new Error("Zero inverse");return r;},
+    rand(){const a=new Uint16Array(1);while(true){crypto.getRandomValues(a);if(a[0]<65535)return a[0]%257;}},
+    split(){
+      const secret=$("#shamir-secret").value,k=Number($("#shamir-k").value),n=Number($("#shamir-n").value);
+      if(!secret||secret.length>128||!Number.isInteger(k)||!Number.isInteger(n)||k<2||n<k||n>8){$("#shamir-result").textContent="Require a phrase and 2 <= k <= n <= 8.";return;}
+      const bytes=te.encode(secret),shares=Array.from({length:n},(_,i)=>({x:i+1,y:[]}));
+      for(const byte of bytes){
+        const c=[BigInt(byte)];
+        for(let j=1;j<k;j++)c.push(BigInt(this.rand()));
+        while(c[k-1]===0n)c[k-1]=BigInt(this.rand()||1);
+        for(const sh of shares){let y=0n,p=1n;for(const a of c){y=this.mod(y+a*p);p=this.mod(p*BigInt(sh.x));}sh.y.push(Number(y));}
+      }
+      this._shares=shares;this._threshold=k;this._secret=secret;
+      $("#shamir-shares").innerHTML=shares.map((sh,i)=>"<label style='display:block;padding:7px;border:1px solid var(--line);margin:5px 0'><input type='checkbox' class='shamir-pick' value='"+i+"' "+(i<k?"checked":"")+"> Share "+sh.x+" <code>"+sh.y.join(",")+"</code></label>").join("");
+      $("#shamir-result").textContent="Created "+n+" shares; select exactly "+k+" distinct shares to reconstruct.";
+    },
+    recover(){
+      const chosen=[...document.querySelectorAll(".shamir-pick:checked")].map(e=>this._shares[Number(e.value)]).filter(Boolean),out=$("#shamir-result");
+      if(chosen.length!==this._threshold){out.textContent="Select exactly "+this._threshold+" shares; selected "+chosen.length+".";return;}
+      try{
+        const bytes=[];
+        for(let pos=0;pos<chosen[0].y.length;pos++){
+          let v=0n;
+          for(let i=0;i<chosen.length;i++){
+            let l=1n;
+            for(let j=0;j<chosen.length;j++)if(i!==j){const xi=BigInt(chosen[i].x),xj=BigInt(chosen[j].x);l=this.mod(l*this.mod(-xj)*this.inv(xi-xj));}
+            v=this.mod(v+BigInt(chosen[i].y[pos])*l);
+          }
+          const b=Number(v);if(b<0||b>255)throw new Error("Invalid reconstructed byte");bytes.push(b);
+        }
+        const recovered=td.decode(new Uint8Array(bytes));
+        out.textContent="Reconstruction "+(recovered===this._secret?"PASS":"FAIL")+"\nRecovered phrase: "+recovered;
+      }catch(e){out.textContent="Reconstruction failed: "+(e.message||e);}
+    }
   },
   merkle_demo: {
     title:"Compute your vault's Merkle root — right now",
@@ -1537,8 +1661,8 @@ const sig = await crypto.subtle.sign({name:"ML-DSA-65"}, kp.privateKey, message)
         <div class="visual">CERTIFICATE
   Version:    3
   Serial:     ${Math.floor(Math.random()*1e12).toString(16)}
-  Subject:    CN=${ctx.name||"You"}, O=Sovereign Memory
-  Issuer:     CN=${ctx.name||"You"}  (self-signed)
+  Subject:    CN=${escape(ctx.name||"You")}, O=Sovereign Memory
+  Issuer:     CN=${escape(ctx.name||"You")}  (self-signed)
   Not Before: ${new Date().toISOString().slice(0,10)}
   Not After:  ${new Date(Date.now()+1000*60*60*24*365*100).toISOString().slice(0,10)}
   Public Key: Ed25519
@@ -1560,6 +1684,35 @@ const App = {
   ctx(){
     const id = S.identity;
     const last = S.memories[S.memories.length-1];
+    const counts = new Map();
+    const addInterest=(tag,weight=1)=>{
+      const value=String(tag||"").trim().toLowerCase();
+      if(value) counts.set(value,(counts.get(value)||0)+weight);
+    };
+    // Explicit user tags carry more weight than locally inferred keywords.
+    for(const memory of S.memories){
+      for(const tag of (Array.isArray(memory.tags)?memory.tags:[])) addInterest(tag,3);
+    }
+    // Analyze recent journal text locally; only aggregate categories are retained.
+    const signals={
+      technology:["code","software","computer","programming","technology","robot","ai","algorithm","cryptography"],
+      music:["music","song","guitar","piano","band","melody","concert","drum"],
+      art:["art","drawing","painting","design","sculpture","photography","creative"],
+      nature:["nature","forest","ocean","mountain","garden","wildlife","hiking","weather"],
+      sports:["football","basketball","soccer","baseball","tennis","training","team","game"],
+      gaming:["game","gaming","console","quest","level","character","rpg"],
+      family:["family","child","children","parent","grandchild","grandchildren","home"],
+      travel:["travel","trip","country","city","flight","journey","vacation"],
+      cooking:["cook","cooking","recipe","kitchen","baking","food","meal"]
+    };
+    for(const memory of S.memories.slice(-40)){
+      const words=String(memory.text||"").toLowerCase();
+      for(const [category,terms] of Object.entries(signals)){
+        const hits=terms.reduce((n,term)=>n+(words.includes(term)?1:0),0);
+        if(hits) addInterest(category,Math.min(3,hits));
+      }
+    }
+    const interests=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,6).map(([tag,count])=>({tag,count}));
     return {
       name: id?.name || "",
       handle: id?.handle || "",
@@ -1568,6 +1721,8 @@ const App = {
       heirName: S.lineage[0]?.name || "",
       userPubFingerprint: id?.fingerprint || "",
       merkleRoot: S._cachedRoot || null,
+      interests,
+      learningProfileVersion: 1,
     };
   },
 
@@ -1966,7 +2121,7 @@ const App = {
     grid.innerHTML = TOPICS.map(t=>{
       const unlocked = S.memories.length >= t.unlockAt;
       const p = S.progress[t.id] || {};
-      const mastered = !!(p.story && p.why && p.how && p.practice && (p.mastery||0)>=3 && p.legacy);
+      const mastered = !!(p.story && p.why && p.how && p.practice && (p.mastery||0)>=t.rungs.mastery.questions.length && p.legacy);
       const dots = ["story","why","how","practice","legacy"].map(k=>`<div class="dot ${p[k]?"on":""}"></div>`).join("");
       return `
         <div class="topic ${unlocked?"":"locked"} ${mastered?"mastered":""}"
@@ -1979,7 +2134,7 @@ const App = {
         </div>
       `;
     }).join("");
-    const done = Object.values(S.progress).filter(p=>p.story&&p.why&&p.how&&p.practice&&p.legacy&&(p.mastery||0)>=3).length;
+    const done = TOPICS.filter(t=>{const p=S.progress[t.id]||{};return p.story&&p.why&&p.how&&p.practice&&p.legacy&&(p.mastery||0)>=t.rungs.mastery.questions.length;}).length;
     $("#progressText").textContent = `${done} / ${TOPICS.length} topics mastered`;
     $("#progressFill").style.width = (done/TOPICS.length*100)+"%";
     const masteryLevels = ["Apprentice","Initiate","Practitioner","Adept","Master","Sovereign"];
@@ -2042,6 +2197,7 @@ const App = {
       <div class="step-label">${t.family} · ${t.name}</div>
       <h2>${t.emoji} ${this.RUNG_LABELS[rung]}</h2>
       <div class="stepper">${stepperHtml}</div>
+      ${ctx.interestLine ? `<p class="muted" style="border-left:2px solid var(--accent);padding:8px 10px">${escape(ctx.interestLine)}</p>` : ""}
       ${body}
       <div class="row" style="justify-content:space-between;margin-top:20px;gap:6px">
         <button onclick="App.prevRung()" ${isFirst?"disabled":""}>← Back</button>
@@ -2063,9 +2219,14 @@ const App = {
 
   ctxForTopic(t){
     const c = this.ctx();
-    // Add per-topic enriched values
+    const interestNames=c.interests.map(x=>x.tag);
+    const interestLine=interestNames.length
+      ? "Your journal's saved interests: "+interestNames.join(", ")+". This lesson should use examples and analogies connected to those interests."
+      : "Your learning profile is still forming. Add memories and tags to let the journal adapt examples to your interests.";
     return {
       ...c,
+      interestNames,
+      interestLine,
       nameHashShort: c.name ? "(will compute)" : "(set identity first)",
     };
   },
